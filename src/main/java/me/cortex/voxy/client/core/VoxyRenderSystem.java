@@ -127,7 +127,11 @@ public class VoxyRenderSystem {
             var backendFactory = getRenderBackendFactory();
             {
                 this.modelService = new ModelBakerySubsystem(world.getMapper());
-                this.renderGen = new RenderGenerationService(world, this.modelService, sm, IUsesMeshlets.class.isAssignableFrom(backendFactory.clz()));
+                //Without sky light (Nether, End) every space would count as a cave
+                var level = Minecraft.getInstance().level;
+                boolean surfaceOnly = VoxyConfig.CONFIG.isSurfaceOnlyLods() && level != null && level.dimensionType().hasSkyLight();
+                this.renderGen = new RenderGenerationService(world, this.modelService, sm, IUsesMeshlets.class.isAssignableFrom(backendFactory.clz()), surfaceOnly,
+                        level == null ? 0 : level.getMaxBuildHeight());
 
                 this.geometryData = new BasicSectionGeometryData(1<<20, RenderResourceReuse.getOrCreateGeometryBuffer());
 

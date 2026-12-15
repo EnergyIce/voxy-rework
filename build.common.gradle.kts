@@ -7,7 +7,8 @@ import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.compile.JavaCompile
 
-val modVersion = prop("mod.version", "mod_version")
+//-Pdev: a build with unfinished features (VoxyCommon.IS_DEV_BUILD), not for release
+val modVersion = prop("mod.version", "mod_version") + if (providers.gradleProperty("dev").isPresent) "-dev" else ""
 val minecraftVersion = prop("deps.minecraft", "minecraft_version")
 val modId = prop("mod.id", "archives_base_name")
 val modName = prop("mod.name", "mod_name")
@@ -136,6 +137,8 @@ tasks.withType<Copy>().matching { it.name == "processResources" }.configureEach 
     } catch (e: Exception) {
         "<UnknownCommit>"
     }
+    //expand() below isn't tracked by Gradle, without this a dev build's version could end up in a release
+    inputs.property("modVersion", modVersion)
     val buildtime = (System.currentTimeMillis() / 1000L).toString()
 
     val props = mapOf(

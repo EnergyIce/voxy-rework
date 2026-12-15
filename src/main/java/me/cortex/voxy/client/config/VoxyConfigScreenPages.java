@@ -154,6 +154,23 @@ public abstract class VoxyConfigScreenPages {
                 ).build()
         );
 
+        if (VoxyCommon.IS_DEV_BUILD) {
+            groups.add(OptionGroup.createBuilder()
+                    .add(OptionImpl.createBuilder(boolean.class, storage)
+                            .setName(Component.translatable("voxy.config.general.surface_only"))
+                            .setTooltip(Component.translatable("voxy.config.general.surface_only.tooltip"))
+                            .setControl(TickBoxControl::new)
+                            .setBinding((s, v) -> {
+                                s.surfaceOnlyLods = v;
+                                reloadActiveRenderer();
+                            }, s -> s.surfaceOnlyLods)
+                            .setImpact(OptionImpact.HIGH)
+                            .setFlags(OptionFlag.REQUIRES_RENDERER_RELOAD)
+                            .build()
+                    ).build()
+            );
+        }
+
         OptionImpl<VoxyConfig, Boolean> adaptCloudDistanceOption = OptionImpl.createBuilder(boolean.class, storage)
                 .setName(Component.literal("Adapt cloud distance"))
                 .setTooltip(Component.literal("Extends the cloud distance according to the current render distance. It's automatically capped at 256"))

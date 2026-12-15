@@ -13,6 +13,8 @@ public class VoxyCommon {
     public static final String MOD_VERSION;
     public static final boolean IS_DEDICATED_SERVER;
     public static final boolean IS_IN_MINECRAFT;
+    //Built with -Pdev (see build.common.gradle.kts): unfinished features are available
+    public static final boolean IS_DEV_BUILD;
     private static PlatformUtil PLATFORM_UTIL = new PlatformUtilImpl();
 
     static {
@@ -37,6 +39,7 @@ public class VoxyCommon {
         MOD_VERSION = modVersion;
         IS_DEDICATED_SERVER = dedicated;
         IS_IN_MINECRAFT = inMinecraft;
+        IS_DEV_BUILD = version != null && version.endsWith("-dev");
     }
 
     //This is hardcoded like this because people do not understand what they are doing

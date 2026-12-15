@@ -78,14 +78,16 @@ public class RenderGenerationService {
         this(world, modelBakery, sm, emitMeshlets, ()->true);
     }*/
 
-    public RenderGenerationService(WorldEngine world, ModelBakerySubsystem modelBakery, ServiceManager sm, boolean emitMeshlets) {
+    public RenderGenerationService(WorldEngine world, ModelBakerySubsystem modelBakery, ServiceManager sm, boolean emitMeshlets, boolean surfaceOnly, int worldTopY) {
         this.emitMeshlets = emitMeshlets;
         this.world = world;
         this.modelBakery = modelBakery;
+        //Registered here once, on the render thread, instead of by every mesh worker
+        long caveFill = surfaceOnly ? RenderDataFactory.caveFillVoxel(world.getMapper()) : 0;
 
         this.service = sm.createService(()->{
             //Thread local instance of the factory
-            var factory = new RenderDataFactory(this.world, this.modelBakery.factory, this.modelBakery.instanceBaker, this.emitMeshlets);
+            var factory = new RenderDataFactory(this.world, this.modelBakery.factory, this.modelBakery.instanceBaker, this.emitMeshlets, false, surfaceOnly, caveFill, worldTopY);
             IntOpenHashSet seenMissed = new IntOpenHashSet(128);
             return new Pair<>(() -> {
                 this.processJob(factory, seenMissed);

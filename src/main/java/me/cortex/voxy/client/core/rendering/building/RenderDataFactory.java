@@ -12,6 +12,7 @@ import me.cortex.voxy.common.world.WorldEngine;
 import me.cortex.voxy.common.world.WorldSection;
 import me.cortex.voxy.common.world.other.Mapper;
 import me.cortex.voxy.commonImpl.VoxyCommon;
+import net.minecraft.world.level.block.Blocks;
 import org.lwjgl.system.MemoryUtil;
 
 import java.util.Arrays;
@@ -201,16 +202,248 @@ public class RenderDataFactory {
     private final Mesher seondaryblockMesher = new Mesher();//Used for dual non-opaque geometry
 
     public RenderDataFactory(WorldEngine world, ModelFactory modelManager, InstanceModelBaker instanceBaker, boolean emitMeshlets) {
-        this(world, modelManager, instanceBaker, emitMeshlets, false);
+        this(world, modelManager, instanceBaker, emitMeshlets, false, false, 0, 0);
     }
-    public RenderDataFactory(WorldEngine world, ModelFactory modelManager, InstanceModelBaker instanceBaker, boolean emitMeshlets, boolean generateOccupancy) {
+    //surfaceOnly: don't mesh caves, caveFill: the voxel caves are filled with (caveFillVoxel), worldTopY: the world's
+    // build height limit, roofs are searched up to it. See computeCaveMask
+    public RenderDataFactory(WorldEngine world, ModelFactory modelManager, InstanceModelBaker instanceBaker, boolean emitMeshlets, boolean generateOccupancy, boolean surfaceOnly, long caveFill, int worldTopY) {
         this.world = world;
         this.modelMan = modelManager;
         this.instanceBaker = instanceBaker;
+        this.surfaceOnly = surfaceOnly;
+        this.caveFill = caveFill;
+        this.worldTopY = worldTopY;
         if (generateOccupancy && BUILD_OCCUPANCY_SET) {
             this.occupancy = new OccupancySet();
         } else {
             this.occupancy = null;
+        }
+    }
+
+    //Surface only LoDs (VoxyConfig#surfaceOnlyLods). A cave voxel is dark space (see isDarkSpace) that has a
+    // fully opaque block somewhere above it in its column, in its own section or any section above (up to worldTopY).
+    // Caves are meshed as if filled with caveFill (an opaque black block): their walls, floors and lakes produce no
+    // faces, and where a cave opens to the surface the fill shows as a dark wall at the point the sky light runs out.
+    // Whether a voxel is a cave only depends on the voxel and its column, so every section meshing it (its own and
+    // its 6 neighbours) agrees, otherwise the fill would show at section borders.
+    // The roof check keeps open air that Voxy stored without sky light (vanilla sections without light data are
+    // ingested with sky light 0) from counting as a cave: open air has no roof above it. Under a roof (bridges,
+    // floating islands) such air is caught by isUnlitAirCube instead.
+    private final boolean surfaceOnly;
+    private final long caveFill;
+    private final int worldTopY;
+    private final long[] caveMask = new long[32*32*32/64];
+    //Per column (bit z<<5|x): has a roof in this section's own column (from the top down to the current layer)
+    private final long[] localRoof = new long[16];
+    //Per column: dark voxels without a roof in their own section, so the sections above have to be checked
+    private final long[] wantRoof = new long[16];
+    //Per column: has a roof in a section above
+    private final long[] roofAbove = new long[16];
+    //isUnlitAirCube results per cube (0 unknown, 1 yes, 2 no), for this section and for the neighbour being filled
+    private final byte[] ownUnlitCubes = new byte[32*32*32];
+    private final byte[] neighborUnlitCubes = new byte[32*32*32];
+
+    public static long caveFillVoxel(Mapper mapper) {
+        return Mapper.composeMappingId((byte) 0, mapper.getIdForBlockState(Blocks.BLACK_CONCRETE.defaultBlockState()), 0);
+    }
+
+    private long modelMetadataOf(long block) {
+        if (Mapper.isAir(block) || Mapper.hasInstanceOverride(block)) return 0;
+        int modelId = this.modelMan._unsafeRawAccess()[Mapper.getBlockId(block)];
+        return modelId <= 0 ? 0 : this.modelMan.getModelMetadataFromClientId(modelId);
+    }
+
+    //Unbaked models and camouflage instances count as neither, so they never cause a cave
+    private boolean isRoof(long block) {
+        return ModelQueries._isFullyOpaque(this.modelMetadataOf(block)) != 0;
+    }
+
+    //Air, fluid, and blocks that let light through (lichen, vines, rails, dripstone, torches...), whose own sky light is
+    // that of the space they are in. Blocks that stop light have sky light 0 even in daylight, so they never count.
+    // Translucent blocks (water, ice, glass) never count: the fill would show through them.
+    // block is raw[i] of the section at lvl, unlitCubes that section's isUnlitAirCube memo
+    private boolean isDarkSpace(long block, long[] raw, byte[] unlitCubes, int lvl, int i) {
+        if ((Mapper.getLightId(block) & 0xF) != 0) return false;
+        if (Mapper.isAir(block)) return Mapper.getLightId(block) != 0 || !isUnlitAirCube(raw, unlitCubes, lvl, i);
+        if (Mapper.hasInstanceOverride(block)) return false;
+        long meta = this.modelMetadataOf(block);
+        if (ModelQueries._isTranslucent(meta) != 0) return false;
+        if (ModelQueries._isFluid(meta) != 0) return true;
+        return ModelQueries._isFullyOpaque(meta) == 0 && this.world.getMapper().getBlockStateOpacity(block) < 15;
+    }
+
+    //Edge in voxels of a vanilla section (16 blocks) at lvl, at least 1
+    private static int unlitCubeShift(int lvl) {
+        return 4 - Math.min(lvl, 4);
+    }
+
+    //Whether voxel i lies in an aligned cube of the size of a vanilla section that is all air without any light. That
+    // is what Voxy stored for vanilla sections without light data (all air, e.g. under bridges and floating islands),
+    // which can't be told from a cave. Real caves rarely hold a whole aligned 16^3 of air. From LoD 4 up the cube is
+    // the voxel itself, there an air voxel already means 16^3 blocks of air (the mipper lets solid blocks win).
+    private static boolean isUnlitAirCube(long[] raw, byte[] memo, int lvl, int i) {
+        int shift = unlitCubeShift(lvl);
+        if (shift == 0) return true;//The caller checked the voxel
+        int n = 32 >> shift, c = 1 << shift;
+        int cx = (i & 31) >> shift, cz = ((i >> 5) & 31) >> shift, cy = (i >> 10) >> shift;
+        int cube = (cy * n + cz) * n + cx;
+        if (memo[cube] != 0) return memo[cube] == 1;
+        boolean unlit = true;
+        for (int y = cy << shift; y < (cy + 1) << shift && unlit; y++) {
+            for (int z = cz << shift; z < (cz + 1) << shift && unlit; z++) {
+                for (int x = cx << shift; x < (cx << shift) + c; x++) {
+                    long b = raw[(y << 10) | (z << 5) | x];
+                    if (!Mapper.isAir(b) || Mapper.getLightId(b) != 0) { unlit = false; break; }
+                }
+            }
+        }
+        memo[cube] = (byte) (unlit ? 1 : 2);
+        return unlit;
+    }
+
+    private static void resetUnlitCubes(byte[] memo, int lvl) {
+        int n = 32 >> unlitCubeShift(lvl);
+        Arrays.fill(memo, 0, n * n * n, (byte) 0);
+    }
+
+    private long asCaveFill(long block) {
+        return this.caveFill | (block & (0xFFL << 56));
+    }
+
+    private static boolean bit(long[] mask, int i) {
+        return (mask[i >> 6] & (1L << (i & 63))) != 0;
+    }
+
+    private static void setBit(long[] mask, int i) {
+        mask[i >> 6] |= 1L << (i & 63);
+    }
+
+    //Sets in roofAbove the columns of wantRoof that have a roof in a section above (lvl, x, y, z)
+    private void findRoofsAbove(int lvl, int x, int y, int z) {
+        Arrays.fill(this.roofAbove, 0);
+        long[] open = this.wantRoof.clone();
+        for (int sy = y + 1; ((long) sy << (5 + lvl)) < this.worldTopY; sy++) {
+            boolean any = false;
+            for (long l : open) any |= l != 0;
+            if (!any) return;
+            var sec = this.world.acquireIfExists(lvl, x, sy, z);
+            if (sec == null) continue;
+            try {
+                var raw = sec._unsafeGetRawDataArray();
+                for (int w = 0; w < 16; w++) {
+                    for (long bits = open[w]; bits != 0; bits &= bits - 1) {
+                        int column = (w << 6) | Long.numberOfTrailingZeros(bits);
+                        for (int cy = 0; cy < 32; cy++) {
+                            if (this.isRoof(raw[(cy << 10) | column])) {
+                                setBit(this.roofAbove, column);
+                                open[w] &= ~(1L << (column & 63));
+                                break;
+                            }
+                        }
+                    }
+                }
+            } finally {
+                sec.release(WorldSection.RELEASE_HINT_POSSIBLE_REUSE);
+            }
+        }
+    }
+
+    private void computeCaveMask(WorldSection section, long[] raw) {
+        Arrays.fill(this.caveMask, 0);
+        Arrays.fill(this.localRoof, 0);
+        Arrays.fill(this.wantRoof, 0);
+        var unlit = this.ownUnlitCubes;
+        int lvl = section.lvl;
+        resetUnlitCubes(unlit, lvl);
+        for (int y = 31; y >= 0; y--) {
+            for (int column = 0; column < 32*32; column++) {//column = z<<5|x
+                int i = (y << 10) | column;
+                long block = raw[i];
+                if (bit(this.localRoof, column)) {
+                    if (this.isDarkSpace(block, raw, unlit, lvl, i)) setBit(this.caveMask, i);
+                } else if (this.isRoof(block)) {
+                    setBit(this.localRoof, column);
+                } else if (this.isDarkSpace(block, raw, unlit, lvl, i)) {
+                    setBit(this.wantRoof, column);
+                }
+            }
+        }
+        this.findRoofsAbove(section.lvl, section.x, section.y, section.z);
+        //Dark voxels above the first local roof of a column that is roofed further up
+        for (int column = 0; column < 32*32; column++) {
+            if (!bit(this.roofAbove, column)) continue;
+            for (int y = 31; y >= 0; y--) {
+                int i = (y << 10) | column;
+                if (this.isRoof(raw[i])) break;
+                if (this.isDarkSpace(raw[i], raw, unlit, lvl, i)) setBit(this.caveMask, i);
+            }
+        }
+    }
+
+    //The cave rule for the x/z border slab of a neighbouring section (lvl, x, y, z), stored at planeBase in
+    // this.neighboringFaces as p = y<<5|other. The slab holds the whole height of those columns.
+    private void fillCavesInSideSlab(int planeBase, long[] raw, int lvl, int x, int y, int z) {
+        Arrays.fill(this.localRoof, 0);
+        Arrays.fill(this.wantRoof, 0);
+        var unlit = this.neighborUnlitCubes;
+        resetUnlitCubes(unlit, lvl);
+        for (int p = 32*32 - 1; p >= 0; p--) {//Top down within every column
+            long block = this.neighboringFaces[planeBase + p];
+            int column = sideSlabColumn(planeBase, p);
+            int i = ((p >> 5) << 10) | column;
+            if (bit(this.localRoof, column)) {
+                if (this.isDarkSpace(block, raw, unlit, lvl, i)) this.neighboringFaces[planeBase + p] = this.asCaveFill(block);
+            } else if (this.isRoof(block)) {
+                setBit(this.localRoof, column);
+            } else if (this.isDarkSpace(block, raw, unlit, lvl, i)) {
+                setBit(this.wantRoof, column);
+            }
+        }
+        this.findRoofsAbove(lvl, x, y, z);
+        for (int p = 32*32 - 1; p >= 0; p--) {
+            int column = sideSlabColumn(planeBase, p);
+            if (!bit(this.roofAbove, column)) continue;
+            long block = this.neighboringFaces[planeBase + p];
+            if (this.isRoof(block)) {//Below the column's first local roof is already done
+                this.roofAbove[column >> 6] &= ~(1L << (column & 63));
+            } else if (this.isDarkSpace(block, raw, unlit, lvl, ((p >> 5) << 10) | column)) {
+                this.neighboringFaces[planeBase + p] = this.asCaveFill(block);
+            }
+        }
+    }
+
+    //Column (z<<5|x in the neighbouring section) of entry p of an x/z border slab
+    private static int sideSlabColumn(int planeBase, int p) {
+        return switch (planeBase / (32*32)) {
+            case 0 -> ((p & 31) << 5) | 31;//-x neighbour: its x=31 slab
+            case 1 -> (p & 31) << 5;//+x neighbour: x=0
+            case 4 -> (31 << 5) | (p & 31);//-z neighbour: z=31
+            default -> p & 31;//+z neighbour: z=0
+        };
+    }
+
+    //The cave rule for the border layer layerY (0 of the section above, 31 of the section below) of the neighbouring
+    // section raw, stored at planeBase as p = z<<5|x
+    private void fillCavesInLayer(int planeBase, long[] raw, int layerY, int lvl, int x, int y, int z) {
+        Arrays.fill(this.wantRoof, 0);
+        var unlit = this.neighborUnlitCubes;
+        resetUnlitCubes(unlit, lvl);
+        for (int column = 0; column < 32*32; column++) {
+            long block = this.neighboringFaces[planeBase + column];
+            if (!this.isDarkSpace(block, raw, unlit, lvl, (layerY << 10) | column)) continue;
+            boolean roofed = false;
+            for (int cy = layerY + 1; cy < 32 && !roofed; cy++) roofed = this.isRoof(raw[(cy << 10) | column]);
+            if (roofed) {
+                this.neighboringFaces[planeBase + column] = this.asCaveFill(block);
+            } else {
+                setBit(this.wantRoof, column);
+            }
+        }
+        this.findRoofsAbove(lvl, x, y, z);
+        for (int column = 0; column < 32*32; column++) {
+            if (bit(this.roofAbove, column)) {
+                this.neighboringFaces[planeBase + column] = this.asCaveFill(this.neighboringFaces[planeBase + column]);
+            }
         }
     }
 
@@ -245,7 +478,7 @@ public class RenderDataFactory {
         return quadData;
     }
 
-    private int prepareSectionData(final long[] rawSectionData) {
+    private int prepareSectionData(WorldSection section, final long[] rawSectionData) {
         final var sectionData = this.sectionData;
         final var instanceRegistry = this.world.getInstanceKeyRegistry();
         final var rawModelIds = this.modelMan._unsafeRawAccess();
@@ -255,10 +488,16 @@ public class RenderDataFactory {
         long partialFluid = 0;
 
         int neighborAcquireMskAndFlags = 0;//-+x, -+z, -+y
+        if (this.surfaceOnly) {
+            this.computeCaveMask(section, rawSectionData);
+        }
         int i = 0;
         for (int q = 0; q < 512; q++) {
             for (int j = 0; j < 64; i++, j++) {
                 long block = rawSectionData[i];//Get the block mapping
+                if (this.surfaceOnly && (this.caveMask[q] & (1L << j)) != 0) {
+                    block = this.asCaveFill(block);
+                }
                 if (Mapper.isAir(block)) {//If it is air, just emit lighting
                     sectionData[i * 2] = (block & (0xFFL << 56)) >>> 1;
                     sectionData[i * 2 + 1] = 0;
@@ -375,6 +614,7 @@ public class RenderDataFactory {
             for (int i = 0; i < 32*32; i++) {
                 this.neighboringFaces[i] = raw[(i<<5)+31];//pull the +x faces from the section
             }
+            if (this.surfaceOnly) this.fillCavesInSideSlab(0, raw, sec.lvl, sec.x, sec.y, sec.z);
             sec.release(WorldSection.RELEASE_HINT_POSSIBLE_REUSE);
         }
         if ((msk&2)!=0) {//+x
@@ -384,6 +624,7 @@ public class RenderDataFactory {
             for (int i = 0; i < 32*32; i++) {
                 this.neighboringFaces[i+32*32] = raw[(i<<5)];//pull the -x faces from the section
             }
+            if (this.surfaceOnly) this.fillCavesInSideSlab(32*32, raw, sec.lvl, sec.x, sec.y, sec.z);
             sec.release(WorldSection.RELEASE_HINT_POSSIBLE_REUSE);
         }
 
@@ -394,6 +635,7 @@ public class RenderDataFactory {
             for (int i = 0; i < 32*32; i++) {
                 this.neighboringFaces[i+32*32*2] = raw[i|(0x1F<<10)];//pull the +y faces from the section
             }
+            if (this.surfaceOnly) this.fillCavesInLayer(32*32*2, raw, 31, sec.lvl, sec.x, sec.y, sec.z);
             sec.release(WorldSection.RELEASE_HINT_POSSIBLE_REUSE);
         }
         if ((msk&8)!=0) {//+y
@@ -403,6 +645,7 @@ public class RenderDataFactory {
             for (int i = 0; i < 32*32; i++) {
                 this.neighboringFaces[i+32*32*3] = raw[i];//pull the -y faces from the section
             }
+            if (this.surfaceOnly) this.fillCavesInLayer(32*32*3, raw, 0, sec.lvl, sec.x, sec.y, sec.z);
             sec.release(WorldSection.RELEASE_HINT_POSSIBLE_REUSE);
         }
 
@@ -413,6 +656,7 @@ public class RenderDataFactory {
             for (int i = 0; i < 32*32; i++) {
                 this.neighboringFaces[i+32*32*4] = raw[Integer.expand(i,0b11111_00000_11111)|(0x1F<<5)];//pull the +z faces from the section
             }
+            if (this.surfaceOnly) this.fillCavesInSideSlab(32*32*4, raw, sec.lvl, sec.x, sec.y, sec.z);
             sec.release(WorldSection.RELEASE_HINT_POSSIBLE_REUSE);
         }
         if ((msk&32)!=0) {//+z
@@ -422,6 +666,7 @@ public class RenderDataFactory {
             for (int i = 0; i < 32*32; i++) {
                 this.neighboringFaces[i+32*32*5] = raw[Integer.expand(i,0b11111_00000_11111)];//pull the -z faces from the section
             }
+            if (this.surfaceOnly) this.fillCavesInSideSlab(32*32*5, raw, sec.lvl, sec.x, sec.y, sec.z);
             sec.release(WorldSection.RELEASE_HINT_POSSIBLE_REUSE);
         }
     }
@@ -1861,7 +2106,7 @@ public class RenderDataFactory {
         Arrays.fill(this.fluidMasks, 0);
 
         //Prepare everything
-        int neighborMskAndFlags = this.prepareSectionData(section._unsafeGetRawDataArray());
+        int neighborMskAndFlags = this.prepareSectionData(section, section._unsafeGetRawDataArray());
         if ((neighborMskAndFlags&(1<<31))!=0) {//We failed to get everything so throw exception
             //INSTANCE_PENDING_FLAG means this isn't a blockId at all (it's an instance index, up to 26 bits) - don't
             // treat it as isIdBlockId, so the retry path doesn't call requestBlockBake on it, but parks the task until

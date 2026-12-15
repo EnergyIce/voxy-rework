@@ -28,6 +28,8 @@
   "voxy.config.general.environmental_fog": "Enable environmental fog",
   "voxy.config.general.environmental_fog.tooltip": "Enables or disables voxy rendering environmental fog",
 
+  "voxy.config.general.surface_only": "Surface only LoDs (unfinished)",
+  "voxy.config.general.surface_only.tooltip": "Skips caves and other dark underground spaces in the LoDs, which saves a lot of geometry. Cave entrances show as dark openings. Only in dimensions with a sky (not the Nether or End)",
   "voxy.config.general.ssao_mode": "SSAO Mode",
   "voxy.config.general.ssao_mode.tooltip": "The mode used for screenspace ambient occlusion (Auto attempts to pick the best option while reducing performance impact)",
   "voxy.config.general.ssao_mode.auto": "Auto",
