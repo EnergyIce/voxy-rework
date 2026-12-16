@@ -23,12 +23,12 @@ public abstract class MixinDebugScreenOverlay {
         List<String> voxyLines = new ArrayList<>();
 
         if (!VoxyCommon.isAvailable()) {
-            voxyLines.add(ChatFormatting.RED + "voxy-"+VoxyCommon.MOD_VERSION);//Voxy installed, not avalible
+            voxyLines.add(ChatFormatting.RED + "voxy-rework-"+VoxyCommon.MOD_VERSION);//Voxy installed, not avalible
             return;
         }
         var instance = VoxyCommon.getInstance();
         if (instance == null) {
-            voxyLines.add(ChatFormatting.YELLOW + "voxy-" + VoxyCommon.MOD_VERSION);//Voxy avalible, no instance active
+            voxyLines.add(ChatFormatting.YELLOW + "voxy-rework-" + VoxyCommon.MOD_VERSION);//Voxy avalible, no instance active
             return;
         }
         VoxyRenderSystem vrs = null;
@@ -36,7 +36,7 @@ public abstract class MixinDebugScreenOverlay {
         if (wr != null) vrs = ((IGetVoxyRenderSystem) wr).voxy$getRenderSystem();
 
         //Voxy instance active
-        voxyLines.add((vrs==null?ChatFormatting.DARK_GREEN:ChatFormatting.GREEN)+"voxy-"+VoxyCommon.MOD_VERSION);
+        voxyLines.add((vrs==null?ChatFormatting.DARK_GREEN:ChatFormatting.GREEN)+"voxy-rework-"+VoxyCommon.MOD_VERSION);
 
         //lines.addLineToSection();
         List<String> instanceLines = new ArrayList<>();

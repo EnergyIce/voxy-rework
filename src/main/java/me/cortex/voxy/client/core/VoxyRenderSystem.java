@@ -441,8 +441,8 @@ public class VoxyRenderSystem {
         var rawMCProj = RenderSystem.getProjectionMatrix();
         var extraProjection = rawMCProj.invert(new Matrix4f()).mul(base);
 
-        float near = getRenderDistance()<=32.0f?8f:16f;
-        near = VoxyClient.disableSodiumChunkRender()?0.1f:near;
+        float near = getRenderDistance()<=32.0f?4f:8f;
+        near = VoxyClient.disableSodiumChunkRender()?0.05f:near;
 
         float far = 16*3000;
 

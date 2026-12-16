@@ -7,7 +7,7 @@
     "buildtime": "${buildtime}"
   },
   "name": "${mod_name}",
-  "description": "Far distance rendering mod utilising LoDs",
+  "description": "LoD rendering mod, an unofficial rework based on Voxy 0.2.15-beta by MCRcortex",
   "authors": [
     "Cortex"
   ],

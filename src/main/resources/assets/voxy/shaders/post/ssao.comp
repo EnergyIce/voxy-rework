@@ -31,8 +31,11 @@ vec4 reDeProject(vec3 pos) {
     vec4 view = MVP * vec4(pos, 1.0);
     view.xy /= view.w;
     vec2 samplePos = view.xy*0.5+0.5;//Does not change reguardless of depth state
-    samplePos = clamp((vec2(ivec2(samplePos*size))+0.5)*scale, vec2(0.0f), vec2(1.0f));
-    view.xy = samplePos;
+    ivec2 texel = clamp(ivec2(samplePos*size), ivec2(0), size-1);
+    if (texel == ivec2(gl_GlobalInvocationID.xy)) {//Nothing can occlude itself, only rounding errors would be left to compare
+        return vec4(-1.0f);
+    }
+    view.xy = (vec2(texel)+0.5f)*scale;
 
     /*
     vec4 depths = textureGather(depthTex, UV);
@@ -42,7 +45,8 @@ vec4 reDeProject(vec3 pos) {
     vec2 depths2 = mix(depths.wz, depths.xy, frac.y);
     float depth = mix(depths2.x, depths2.y, frac.x);*/
 
-    float depth = texture(depthTex, view.xy).x;
+    //texelFetch as the sampler is linear, which blends in neighbouring rows
+    float depth = texelFetch(depthTex, texel, 0).x;
 
     if (depth == 1.0f || depth == 0.0f) {
         return vec4(-1.0f);
@@ -76,7 +80,9 @@ float computeAO(vec3 uvDepth, vec3 normal) {
         return 1.0f;
     }
     float ao = dot(repro, normal)/len;
-    if (ao <0.01f) {
+    //How far one step of the 24 bit depth buffer moves a point along the normal, anything below that is flat
+    float depthStep = abs(dot(rev3d(invMVP, uvDepth-vec3(0.0f, 0.0f, 1.0f/(1<<24))) - pos, normal));
+    if (ao*len <= max(0.01f*len, 4.0f*depthStep)) {
         return 1.0f;
     }
 
@@ -251,7 +257,7 @@ void main() {
     }
     scale = vec2(1.0f)/size;
     vec2 point = vec2(vec2(gl_GlobalInvocationID.xy)+0.5f)*scale;//Offset to the center of the textile
-    float depth = texture(depthTex, point).r;
+    float depth = texelFetch(depthTex, ivec2(gl_GlobalInvocationID.xy), 0).r;
     vec4 ocolour = vec4(0);
     if (depth!=NEAR && depth!=FAR) {
         vec4 colour = texture(colourTex, point);

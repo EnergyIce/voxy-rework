@@ -59,7 +59,7 @@ public record RenderProperties(boolean isZero2One, boolean isReverseZ, boolean u
 
     public static RenderProperties getRenderProperties() {
         RenderProperties properties = new RenderProperties(
-                true,
+                false,//Only true if glClipControl sets GL_ZERO_TO_ONE, nothing does. Otherwise distances read back from depth are doubled
                 false,
                 false);
 

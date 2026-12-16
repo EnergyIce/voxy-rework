@@ -1,16 +1,16 @@
 PLEASE do not join cortex's server and complain/ask for support about this backport, no support will be given there, join https://discord.gg/6rH7nzmfg8 instead
 
 
-# Voxy (Rework)
+# Voxy Rework
 
-Voxy is an LoD rendering mod for Minecraft. This is a reworked build of the multiversion backport, available for:
+An LoD rendering mod for Minecraft: an unofficial rework of [Voxy](https://modrinth.com/mod/voxy) by MCRcortex, based on version 0.2.15-beta of its [multiversion backport](https://github.com/m3t4f1v3/voxy). It has its own version numbers, starting at 0.1.0. Available for:
 
 | Minecraft | Loaders          |
 |-----------|------------------|
 | 1.20.1    | Fabric, Forge    |
 | 1.21.1    | Fabric, NeoForge |
 
-The mod ID is unchanged (`voxy`), so existing Voxy configs and LoD data keep working.
+The mod ID is `voxy`, the same as the original's, so existing Voxy configs and LoD data keep working. Only one of the two can be installed at a time. Add-ons that demand a minimum version of the original Voxy (0.2.x) don't accept this one.
 
 ## ⚠️ Your game / modpack must run on Java 21
 
@@ -29,7 +29,13 @@ If you don't have Java 21 installed yet, get it for example from [Eclipse Temuri
 - **Sloped blocks in the LoD:** blocks with tilted surfaces - e.g. all Macaw's Roofs roofs (normal, steep, lower, top, corners, attic roofs, awnings) - are rendered as a fine, closed staircase that follows the real slope, instead of stacked cubes with see-through gaps between the roof rows. Framed Blocks / Copycats+ slopes get the same treatment.
 - **Create: Pantographs and Wires in the LoD:** masts, brackets and insulators are now visible. Cantilevers, tensioning devices, wires and pantographs are not part of the LoD.
 - **Faster LoD loading in busy worlds:** camouflage/TrafficCraft instances that older versions stored many times over (e.g. for every state of a CRN display or traffic light) now share one baked model, and LoD sections waiting for such a bake no longer hold up the rest of the LoD. This fixes LoDs not appearing until Voxy was toggled off and on in worlds with LoD data from older versions.
+- **Fog where you set it:** the distance fog closes at the LoD render distance. In the backport this is based on, it already does at little more than half of it.
+- **Clean shading on flat ground:** the basic ambient occlusion setting draws no dark lines on distant ground when zoomed in.
 - **Distant Horizons import** supports DH's newer `DataFormatVersion 2` databases (`/voxy import distant_horizons`).
+
+## License
+
+Voxy is © MCRcortex, all rights reserved, see [LICENSE.md](LICENSE.md). This rework doesn't change that: don't redistribute it.
 
 ## Building from source
 
@@ -44,8 +50,8 @@ You do **not** need to install Gradle - the included Gradle wrapper (`gradlew` /
 ### 1. Get the source
 
 ```bash
-git clone https://github.com/EnergyIce/voxy.git
-cd voxy
+git clone https://github.com/EnergyIce/voxy-rework.git
+cd voxy-rework
 ```
 
 This checks out the default branch `rework/modded-block-lods`, which contains the rework.
@@ -54,7 +60,7 @@ This checks out the default branch `rework/modded-block-lods`, which contains th
 
 ### 2. Build
 
-**Windows** (Command Prompt or PowerShell, inside the `voxy` folder):
+**Windows** (Command Prompt or PowerShell, inside the `voxy-rework` folder):
 
 ```bat
 gradlew.bat buildAndCollect
@@ -77,14 +83,14 @@ All finished jars are collected in:
 build/libs/<mod version>/
 ```
 
-for example `build/libs/0.2.15-beta-rework.5/`. Each variant's jar is also in its own folder:
+for example `build/libs/0.1.0/`. Each variant's jar is also in its own folder:
 
 | Variant | Output folder | Jar name |
 |---------|---------------|----------|
-| 1.20.1 Fabric | `versions/1.20.1-fabric/build/libs/` | `voxy-<version>+1.20.1-fabric.jar` |
-| 1.20.1 Forge | `versions/1.20.1-forge/build/libs/` | `voxy-<version>+1.20.1-legacyforge.jar` |
-| 1.21.1 Fabric | `versions/1.21.1-fabric/build/libs/` | `voxy-<version>+1.21.1-fabric.jar` |
-| 1.21.1 NeoForge | `versions/1.21.1-neoforge/build/libs/` | `voxy-<version>+1.21.1-neoforge.jar` |
+| 1.20.1 Fabric | `versions/1.20.1-fabric/build/libs/` | `voxy-rework-<version>+1.20.1-fabric.jar` |
+| 1.20.1 Forge | `versions/1.20.1-forge/build/libs/` | `voxy-rework-<version>+1.20.1-forge.jar` |
+| 1.21.1 Fabric | `versions/1.21.1-fabric/build/libs/` | `voxy-rework-<version>+1.21.1-fabric.jar` |
+| 1.21.1 NeoForge | `versions/1.21.1-neoforge/build/libs/` | `voxy-rework-<version>+1.21.1-neoforge.jar` |
 
 Use the jar **without** `-sources` in its name and put it into your instance's `mods` folder (remove any older Voxy jar first).
 

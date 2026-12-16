@@ -151,7 +151,7 @@ tasks.withType<Copy>().matching { it.name == "processResources" }.configureEach 
         "mod_id" to modId,
         "mod_license" to "All Rights Reserved",
         "mod_authors" to "MCRcortex",
-        "mod_description" to "Voxy is an LoD rendering mod for minecraft",
+        "mod_description" to "LoD rendering mod, an unofficial rework based on Voxy 0.2.15-beta by MCRcortex",
         "loader_version_range" to "[47,)",
         "forge_version_range" to "[47,)",
         "minecraft_version_range" to "[$minecraftVersion,)",
@@ -162,10 +162,10 @@ tasks.withType<Copy>().matching { it.name == "processResources" }.configureEach 
     }
 }
 
-version = "$modVersion+$minecraftVersion-$loaderName"
+version = "$modVersion+$minecraftVersion-$stonecutterLoaderName"
 
 extensions.configure<BasePluginExtension> {
-    archivesName.set(modId)
+    archivesName.set("voxy-rework")
 }
 
 extensions.configure<SourceSetContainer> {
