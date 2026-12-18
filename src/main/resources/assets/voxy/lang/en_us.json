@@ -28,7 +28,7 @@
   "voxy.config.general.environmental_fog": "Enable environmental fog",
   "voxy.config.general.environmental_fog.tooltip": "Enables or disables voxy rendering environmental fog",
 
-  "voxy.config.general.surface_only": "Surface only LoDs (unfinished)",
+  "voxy.config.general.surface_only": "Surface only LoDs",
   "voxy.config.general.surface_only.tooltip": "Skips caves and other dark spaces below the cave culling height in the LoDs, which saves geometry. Where a cave opens up it shows as a wall of rock. Only in dimensions with a sky (not the Nether or End)",
   "voxy.config.general.cave_culling_height": "Cave culling height",
   "voxy.config.general.cave_culling_height.tooltip": "Surface only LoDs skip dark spaces below this height. Bridges, floating islands and overhangs above it are never skipped",

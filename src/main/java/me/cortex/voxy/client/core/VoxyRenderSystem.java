@@ -129,9 +129,9 @@ public class VoxyRenderSystem {
                 this.modelService = new ModelBakerySubsystem(world.getMapper());
                 //Without sky light (Nether, End) every space would count as a cave
                 var level = Minecraft.getInstance().level;
-                boolean surfaceOnly = VoxyConfig.CONFIG.isSurfaceOnlyLods() && level != null && level.dimensionType().hasSkyLight();
+                boolean surfaceOnly = VoxyConfig.CONFIG.surfaceOnly && level != null && level.dimensionType().hasSkyLight();
                 this.renderGen = new RenderGenerationService(world, this.modelService, sm, IUsesMeshlets.class.isAssignableFrom(backendFactory.clz()), surfaceOnly,
-                        VoxyConfig.CONFIG.caveCullingHeight, VoxyConfig.CONFIG.isHideFarPlants());
+                        VoxyConfig.CONFIG.caveCullingHeight, VoxyConfig.CONFIG.hideFarPlants);
 
                 this.geometryData = new BasicSectionGeometryData(1<<20, RenderResourceReuse.getOrCreateGeometryBuffer());
 

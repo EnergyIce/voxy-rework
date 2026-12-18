@@ -223,7 +223,7 @@ public class RenderDataFactory {
         }
     }
 
-    //Surface only LoDs (VoxyConfig#surfaceOnlyLods, dev builds only), like Distant Horizons' cave culling: dark space
+    //Surface only LoDs (VoxyConfig#surfaceOnly), like Distant Horizons' cave culling: dark space
     // (see isDarkSpace) wholly below caveCullingY is a cave. Caves are meshed as if filled with the nearest fully opaque
     // block above them in the section's column (caveFill if there is none), so they produce no faces and where one
     // opens up the fill shows as a wall of rock. Whether a voxel is a cave only depends on the voxel and its height, so
@@ -232,7 +232,7 @@ public class RenderDataFactory {
     private final boolean surfaceOnly;
     private final long caveFill;
     private final int caveCullingY;
-    //Plants (VoxyConfig#hideFarPlants, dev builds only) are meshed as air from LoD PLANT_HIDE_LVL up
+    //Plants (VoxyConfig#hideFarPlants) are meshed as air from LoD PLANT_HIDE_LVL up
     private final boolean hideFarPlants;
     private static final int PLANT_HIDE_LVL = 2;
     private final long[] caveMask = new long[32*32*32/64];

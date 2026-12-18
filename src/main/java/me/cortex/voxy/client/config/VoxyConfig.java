@@ -45,20 +45,12 @@ public class VoxyConfig
     public String ssaoMode;
 
     public boolean useEnvironmentalFog = true;
-    //Don't mesh caves (dark space below caveCullingHeight), see RenderDataFactory#computeCaveMask. Dev builds only
-    // until measured in game (QC line on F3)
-    public boolean surfaceOnlyLods = false;
+    //Don't mesh caves (dark space below caveCullingHeight), see RenderDataFactory#computeCaveMask. Not named
+    // surfaceOnlyLods: configs from 0.1.0 saved that (an unfinished dev option) as false, which would override the default
+    public boolean surfaceOnly = true;
     public int caveCullingHeight = 60;
-    //Mesh plants as air on coarse LoDs, see RenderDataFactory#isPlant. Dev builds only until measured
+    //Mesh plants as air on coarse LoDs, see RenderDataFactory#isPlant
     public boolean hideFarPlants = true;
-
-    public boolean isSurfaceOnlyLods() {
-        return VoxyCommon.IS_DEV_BUILD && this.surfaceOnlyLods;
-    }
-
-    public boolean isHideFarPlants() {
-        return VoxyCommon.IS_DEV_BUILD && this.hideFarPlants;
-    }
 
     public SSAO.SSAOMode getSSAOMode() {
         if (this.ssaoMode == null) return SSAO.SSAOMode.AUTO;

@@ -31,6 +31,9 @@ If you don't have Java 21 installed yet, get it for example from [Eclipse Temuri
 - **Faster LoD loading in busy worlds:** camouflage/TrafficCraft instances that older versions stored many times over (e.g. for every state of a CRN display or traffic light) now share one baked model, and LoD sections waiting for such a bake no longer hold up the rest of the LoD. This fixes LoDs not appearing until Voxy was toggled off and on in worlds with LoD data from older versions.
 - **Fog where you set it:** the distance fog closes at the LoD render distance. In the backport this is based on, it already does at little more than half of it.
 - **Clean shading on flat ground:** the basic ambient occlusion setting draws no dark lines on distant ground when zoomed in.
+- **Surface only LoDs** (on by default): caves and other dark spaces below the cave culling height (default Y=60) are left out of the LoD, like Distant Horizons' cave culling. Where a cave opens up, it shows as a wall of rock. Only in dimensions with a sky, not in the Nether or End. Turn it off or move the height in Voxy's settings.
+- **Hide far plants** (on by default): grass, flowers, crops and other plants are left out of the coarser LoDs (from 4 blocks per voxel), which saves a lot of geometry in forests and plains.
+- **No missing faces in dense sections:** LoD sections with more than 16380 faces in one direction lost the rest. All of them are drawn now.
 - **Distant Horizons import** supports DH's newer `DataFormatVersion 2` databases (`/voxy import distant_horizons`).
 
 ## License
@@ -83,7 +86,7 @@ All finished jars are collected in:
 build/libs/<mod version>/
 ```
 
-for example `build/libs/0.1.0/`. Each variant's jar is also in its own folder:
+for example `build/libs/0.1.1/`. Each variant's jar is also in its own folder:
 
 | Variant | Output folder | Jar name |
 |---------|---------------|----------|

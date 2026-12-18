@@ -154,44 +154,42 @@ public abstract class VoxyConfigScreenPages {
                 ).build()
         );
 
-        if (VoxyCommon.IS_DEV_BUILD) {
-            groups.add(OptionGroup.createBuilder()
-                    .add(OptionImpl.createBuilder(boolean.class, storage)
-                            .setName(Component.translatable("voxy.config.general.surface_only"))
-                            .setTooltip(Component.translatable("voxy.config.general.surface_only.tooltip"))
-                            .setControl(TickBoxControl::new)
-                            .setBinding((s, v) -> {
-                                s.surfaceOnlyLods = v;
-                                reloadActiveRenderer();
-                            }, s -> s.surfaceOnlyLods)
-                            .setImpact(OptionImpact.HIGH)
-                            .setFlags(OptionFlag.REQUIRES_RENDERER_RELOAD)
-                            .build()
-                    ).add(OptionImpl.createBuilder(int.class, storage)
-                            .setName(Component.translatable("voxy.config.general.cave_culling_height"))
-                            .setTooltip(Component.translatable("voxy.config.general.cave_culling_height.tooltip"))
-                            .setControl(opt -> new SliderControl(opt, -64, 320, 4, v -> Component.literal(Integer.toString(v))))
-                            .setBinding((s, v) -> {
-                                s.caveCullingHeight = v;
-                                reloadActiveRenderer();
-                            }, s -> s.caveCullingHeight)
-                            .setImpact(OptionImpact.HIGH)
-                            .setFlags(OptionFlag.REQUIRES_RENDERER_RELOAD)
-                            .build()
-                    ).add(OptionImpl.createBuilder(boolean.class, storage)
-                            .setName(Component.translatable("voxy.config.general.hide_far_plants"))
-                            .setTooltip(Component.translatable("voxy.config.general.hide_far_plants.tooltip"))
-                            .setControl(TickBoxControl::new)
-                            .setBinding((s, v) -> {
-                                s.hideFarPlants = v;
-                                reloadActiveRenderer();
-                            }, s -> s.hideFarPlants)
-                            .setImpact(OptionImpact.MEDIUM)
-                            .setFlags(OptionFlag.REQUIRES_RENDERER_RELOAD)
-                            .build()
-                    ).build()
-            );
-        }
+        groups.add(OptionGroup.createBuilder()
+                .add(OptionImpl.createBuilder(boolean.class, storage)
+                        .setName(Component.translatable("voxy.config.general.surface_only"))
+                        .setTooltip(Component.translatable("voxy.config.general.surface_only.tooltip"))
+                        .setControl(TickBoxControl::new)
+                        .setBinding((s, v) -> {
+                            s.surfaceOnly = v;
+                            reloadActiveRenderer();
+                        }, s -> s.surfaceOnly)
+                        .setImpact(OptionImpact.HIGH)
+                        .setFlags(OptionFlag.REQUIRES_RENDERER_RELOAD)
+                        .build()
+                ).add(OptionImpl.createBuilder(int.class, storage)
+                        .setName(Component.translatable("voxy.config.general.cave_culling_height"))
+                        .setTooltip(Component.translatable("voxy.config.general.cave_culling_height.tooltip"))
+                        .setControl(opt -> new SliderControl(opt, -64, 320, 4, v -> Component.literal(Integer.toString(v))))
+                        .setBinding((s, v) -> {
+                            s.caveCullingHeight = v;
+                            reloadActiveRenderer();
+                        }, s -> s.caveCullingHeight)
+                        .setImpact(OptionImpact.HIGH)
+                        .setFlags(OptionFlag.REQUIRES_RENDERER_RELOAD)
+                        .build()
+                ).add(OptionImpl.createBuilder(boolean.class, storage)
+                        .setName(Component.translatable("voxy.config.general.hide_far_plants"))
+                        .setTooltip(Component.translatable("voxy.config.general.hide_far_plants.tooltip"))
+                        .setControl(TickBoxControl::new)
+                        .setBinding((s, v) -> {
+                            s.hideFarPlants = v;
+                            reloadActiveRenderer();
+                        }, s -> s.hideFarPlants)
+                        .setImpact(OptionImpact.MEDIUM)
+                        .setFlags(OptionFlag.REQUIRES_RENDERER_RELOAD)
+                        .build()
+                ).build()
+        );
 
         OptionImpl<VoxyConfig, Boolean> adaptCloudDistanceOption = OptionImpl.createBuilder(boolean.class, storage)
                 .setName(Component.literal("Adapt cloud distance"))
