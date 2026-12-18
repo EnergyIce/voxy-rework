@@ -37,7 +37,7 @@ public abstract class MixinDebugScreenOverlay {
             lastDebugEnabledState = isDebugOpen;
 
             GPUTiming.INSTANCE.setEnabled(isDebugOpen);
-            RenderStatistics.enabled = isDebugOpen;
+            RenderStatistics.enabled = isDebugOpen || VoxyCommon.IS_DEV_BUILD;//Dev builds compile their shaders with statistics
         }
     }
 

@@ -5,9 +5,11 @@ import me.cortex.voxy.common.util.MemoryBuffer;
 import org.lwjgl.system.MemoryUtil;
 
 
-//Has a base index buffer of 16380 quads, and also a 1 cube byte index buffer at the end
+//Has a base index buffer (32 bit) of MAX_QUADS quads, and also a 1 cube byte index buffer at the end
 public class SharedIndexBuffer {
-    public static final int CUBE_INDEX_OFFSET = (1<<16)*6*2;
+    //A section's quad counts per draw are 16 bit. 16 bit indices only reach 16380 quads, any more weren't drawn
+    public static final int MAX_QUADS = (1<<16)-1;
+    public static final int CUBE_INDEX_OFFSET = (1<<16)*6*4;//Also in prep.comp
     public static final SharedIndexBuffer INSTANCE = new SharedIndexBuffer();
     public static final SharedIndexBuffer INSTANCE_BYTE = new SharedIndexBuffer(true);
     public static final SharedIndexBuffer INSTANCE_BB_BYTE = new SharedIndexBuffer(true, true);
@@ -15,13 +17,13 @@ public class SharedIndexBuffer {
     private final GlBuffer indexBuffer;
 
     public SharedIndexBuffer() {
-        this.indexBuffer = new GlBuffer((1<<16)*6*2 + 6*2*3);
-        var quadIndexBuff = generateQuadIndicesShort(16380);
+        this.indexBuffer = new GlBuffer(CUBE_INDEX_OFFSET + 6*2*3);
+        var quadIndexBuff = generateQuadIndicesInt(MAX_QUADS);
         var cubeBuff = generateCubeIndexBuffer();
 
         long ptr = UploadStream.INSTANCE.upload(this.indexBuffer, 0, this.indexBuffer.size());
         quadIndexBuff.cpyTo(ptr);
-        cubeBuff.cpyTo((1<<16)*2*6 + ptr);
+        cubeBuff.cpyTo(CUBE_INDEX_OFFSET + ptr);
 
         quadIndexBuff.free();
         cubeBuff.free();
@@ -206,12 +208,13 @@ public class SharedIndexBuffer {
     }
 
     public static MemoryBuffer generateQuadIndicesInt(int quadCount) {
-        MemoryBuffer buffer = new MemoryBuffer(quadCount * 6L * 2);
+        //Same order as generateQuadIndicesShort
+        MemoryBuffer buffer = new MemoryBuffer(quadCount * 6L * 4);
         long ptr = buffer.address;
         for(int i = 0; i < quadCount*4; i += 4) {
-            MemoryUtil.memPutInt(ptr + (0*4), i);
-            MemoryUtil.memPutInt(ptr + (1*4), (i + 1));
-            MemoryUtil.memPutInt(ptr + (2*4), (i + 2));
+            MemoryUtil.memPutInt(ptr + (0*4), (i + 1));
+            MemoryUtil.memPutInt(ptr + (1*4), (i + 2));
+            MemoryUtil.memPutInt(ptr + (2*4), (i + 0));
             MemoryUtil.memPutInt(ptr + (3*4), (i + 1));
             MemoryUtil.memPutInt(ptr + (4*4), (i + 3));
             MemoryUtil.memPutInt(ptr + (5*4), (i + 2));

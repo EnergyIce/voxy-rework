@@ -12,11 +12,13 @@ import me.cortex.voxy.common.util.Pair;
 import me.cortex.voxy.common.world.WorldEngine;
 import me.cortex.voxy.common.world.WorldSection;
 import me.cortex.voxy.common.world.other.Mapper;
+import me.cortex.voxy.commonImpl.VoxyCommon;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.PriorityBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.concurrent.locks.StampedLock;
 import java.util.function.Consumer;
 
@@ -78,7 +80,7 @@ public class RenderGenerationService {
         this(world, modelBakery, sm, emitMeshlets, ()->true);
     }*/
 
-    public RenderGenerationService(WorldEngine world, ModelBakerySubsystem modelBakery, ServiceManager sm, boolean emitMeshlets, boolean surfaceOnly, int worldTopY) {
+    public RenderGenerationService(WorldEngine world, ModelBakerySubsystem modelBakery, ServiceManager sm, boolean emitMeshlets, boolean surfaceOnly, int caveCullingY, boolean hideFarPlants) {
         this.emitMeshlets = emitMeshlets;
         this.world = world;
         this.modelBakery = modelBakery;
@@ -87,7 +89,7 @@ public class RenderGenerationService {
 
         this.service = sm.createService(()->{
             //Thread local instance of the factory
-            var factory = new RenderDataFactory(this.world, this.modelBakery.factory, this.modelBakery.instanceBaker, this.emitMeshlets, false, surfaceOnly, caveFill, worldTopY);
+            var factory = new RenderDataFactory(this.world, this.modelBakery.factory, this.modelBakery.instanceBaker, this.emitMeshlets, false, surfaceOnly, caveFill, caveCullingY, hideFarPlants);
             IntOpenHashSet seenMissed = new IntOpenHashSet(128);
             return new Pair<>(() -> {
                 this.processJob(factory, seenMissed);
@@ -205,7 +207,12 @@ public class RenderGenerationService {
 
 
         try {
+            long start = VoxyCommon.IS_DEV_BUILD ? System.nanoTime() : 0;
             mesh = factory.generateMesh(section);
+            if (VoxyCommon.IS_DEV_BUILD) {
+                STAT_MESH_NANOS.add(System.nanoTime() - start);
+                STAT_MESHES.increment();
+            }
         } catch (Exception genericException) {
             //Guard against ANY unexpected exception (not just the expected-and-handled
             // IdNotYetComputedException below) leaking this WorldSection forever. This used to fall
@@ -440,6 +447,9 @@ public class RenderGenerationService {
     }
 
     private long lastChangedTime = 0;
+    //Dev build statistics
+    private static final LongAdder STAT_MESH_NANOS = new LongAdder();
+    private static final LongAdder STAT_MESHES = new LongAdder();
     public void addDebugData(List<String> debug) {
         if (System.currentTimeMillis()-this.lastChangedTime > 100) {
             MESH_FAILED_COUNTER.set(0);
@@ -450,6 +460,13 @@ public class RenderGenerationService {
             parked = this.parkedCount;
         }
         debug.add("RSSQ/TFC/P: " + this.taskQueueCount.get() + "/" + MESH_FAILED_COUNTER.get() + "/" + parked);//render section service queue, Task Fail Counter, parked (waiting for instance bakes)
+        if (VoxyCommon.IS_DEV_BUILD) {
+            long meshes = STAT_MESHES.sum();
+            //Since the renderer started: meshes built, average time per mesh, voxels meshed as cave fill, plants left out
+            debug.add(String.format("Mesh: %d, %d us/mesh, caves %dk, plants %dk", meshes,
+                    meshes == 0 ? 0 : STAT_MESH_NANOS.sum() / meshes / 1000,
+                    RenderDataFactory.STAT_CAVE_VOXELS.sum() / 1000, RenderDataFactory.STAT_HIDDEN_PLANTS.sum() / 1000));
+        }
 
     }
 

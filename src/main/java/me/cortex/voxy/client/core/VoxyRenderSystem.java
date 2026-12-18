@@ -131,7 +131,7 @@ public class VoxyRenderSystem {
                 var level = Minecraft.getInstance().level;
                 boolean surfaceOnly = VoxyConfig.CONFIG.isSurfaceOnlyLods() && level != null && level.dimensionType().hasSkyLight();
                 this.renderGen = new RenderGenerationService(world, this.modelService, sm, IUsesMeshlets.class.isAssignableFrom(backendFactory.clz()), surfaceOnly,
-                        level == null ? 0 : level.getMaxBuildHeight());
+                        VoxyConfig.CONFIG.caveCullingHeight, VoxyConfig.CONFIG.isHideFarPlants());
 
                 this.geometryData = new BasicSectionGeometryData(1<<20, RenderResourceReuse.getOrCreateGeometryBuffer());
 

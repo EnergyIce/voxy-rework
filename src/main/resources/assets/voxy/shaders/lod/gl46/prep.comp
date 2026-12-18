@@ -18,7 +18,7 @@ void main() {
 
     cullDrawIndirectCommand.count = 6*2*3;
     cullDrawIndirectCommand.instanceCount = sectionCount;
-    cullDrawIndirectCommand.firstIndex = (1<<16)*6*2;
+    cullDrawIndirectCommand.firstIndex = (1<<16)*6*4;//SharedIndexBuffer.CUBE_INDEX_OFFSET
     cullDrawIndirectCommand.baseVertex = 0;
     cullDrawIndirectCommand.baseInstance = 0;
 }
