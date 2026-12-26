@@ -329,6 +329,10 @@ public class Mapper {
         return mapping.id;
     }
 
+    public boolean isHidden(long mappingId) {
+        return this.blockId2stateEntry.get(getBlockId(mappingId)).hidden;
+    }
+
     public int getBlockStateOpacity(long mappingId) {
         return this.getBlockStateOpacity(getBlockId(mappingId));
     }
@@ -430,9 +434,11 @@ public class Mapper {
         public final int id;
         public final BlockState state;
         public final int opacity;
+        public final boolean hidden;
         public StateEntry(int id, BlockState state) {
             this.id = id;
             this.state = state;
+            this.hidden = HiddenBlocks.isHidden(state);
             //Override opacity of leaves to be solid
             if (state.getBlock() instanceof LeavesBlock) {
                 this.opacity = 15;

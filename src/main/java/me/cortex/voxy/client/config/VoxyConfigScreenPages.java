@@ -30,6 +30,32 @@ public abstract class VoxyConfigScreenPages {
 
     private VoxyConfigScreenPages(){}
 
+    //Sets the settings that cost the most at once. CUSTOM: whatever matches none of the others.
+    private enum Preset {
+        CUSTOM(0, 0, null), PERFORMANCE(8, 128, SSAO.SSAOMode.BASIC), BALANCED(16, 64, SSAO.SSAOMode.AUTO), QUALITY(32, 40, SSAO.SSAOMode.BEST);
+
+        final float renderDistance, subDivisionSize;
+        final SSAO.SSAOMode ssao;
+
+        Preset(float renderDistance, float subDivisionSize, SSAO.SSAOMode ssao) {
+            this.renderDistance = renderDistance;
+            this.subDivisionSize = subDivisionSize;
+            this.ssao = ssao;
+        }
+
+        static Preset of(VoxyConfig config) {
+            for (Preset preset : values()) {
+                if (preset != CUSTOM && config.sectionRenderDistance == preset.renderDistance
+                        && config.subDivisionSize == preset.subDivisionSize && config.getSSAOMode() == preset.ssao) return preset;
+            }
+            return CUSTOM;
+        }
+    }
+
+    private static final Component[] PRESET_LABELS = {
+            Component.literal("Custom"), Component.literal("Performance"), Component.literal("Balanced"), Component.literal("Quality")
+    };
+
     public static OptionPage voxyOptionPage = null;
 
     public static OptionPage page() {
@@ -58,6 +84,25 @@ public abstract class VoxyConfigScreenPages {
 
                             try { IrisUtil.reload(); } catch (Throwable ignored) {}
                         }, s -> s.enabled)
+                        .setFlags(OptionFlag.REQUIRES_RENDERER_RELOAD)
+                        .build()
+                ).build()
+        );
+
+        groups.add(OptionGroup.createBuilder()
+                .add(OptionImpl.createBuilder(Preset.class, storage)
+                        .setName(Component.literal("Performance preset"))
+                        .setTooltip(Component.literal("Sets LOD render distance, subdivision size and ambient occlusion together. Changing one of them switches to Custom"))
+                        .setControl(opt -> new CyclingControl<>(opt, Preset.class, PRESET_LABELS))
+                        .setBinding((s, v) -> {
+                            if (v == Preset.CUSTOM) return;
+                            s.sectionRenderDistance = v.renderDistance;
+                            s.subDivisionSize = v.subDivisionSize;
+                            s.setSSAOMode(v.ssao);
+                            reloadActiveRenderer();
+                            refresh();
+                        }, Preset::of)
+                        .setImpact(OptionImpact.HIGH)
                         .setFlags(OptionFlag.REQUIRES_RENDERER_RELOAD)
                         .build()
                 ).build()
@@ -128,7 +173,10 @@ public abstract class VoxyConfigScreenPages {
                         .setName(Component.translatable("voxy.config.general.subDivisionSize"))
                         .setTooltip(Component.translatable("voxy.config.general.subDivisionSize.tooltip"))
                         .setControl(opt -> new SliderControl(opt, 0, SUBDIV_IN_MAX, 1, v -> Component.literal(Integer.toString(Math.round(ln2subDiv(v))))))
-                        .setBinding((s, v) -> s.subDivisionSize = ln2subDiv(v), s -> subDiv2ln(s.subDivisionSize))
+                        .setBinding((s, v) -> {
+                            s.subDivisionSize = ln2subDiv(v);
+                            refresh();
+                        }, s -> subDiv2ln(s.subDivisionSize))
                         .setImpact(OptionImpact.HIGH)
                         .build()
                 ).add(OptionImpl.createBuilder(int.class, storage)
@@ -147,6 +195,7 @@ public abstract class VoxyConfigScreenPages {
                                     vrs.setRenderDistance(s.sectionRenderDistance);
                                 }
                             }
+                            refresh();
                         }, s -> Math.min(MAX_RENDER_DISTANCE, Math.round(s.sectionRenderDistance * 16)))
                         .setImpact(OptionImpact.LOW)
                         .setFlags(OptionFlag.REQUIRES_RENDERER_RELOAD)
@@ -245,13 +294,25 @@ public abstract class VoxyConfigScreenPages {
                         .setBinding((s, v) -> {
                             s.setSSAOMode(v);
                             reloadActiveRenderer();
+                            refresh();
                         }, VoxyConfig::getSSAOMode)
                         .setImpact(OptionImpact.HIGH)
                         .setFlags(OptionFlag.REQUIRES_RENDERER_RELOAD)
                         .build()
                 ).build()
         );
-        return new OptionPage(Component.translatable("voxy.config.title"), ImmutableList.copyOf(groups));
+        shown = new OptionPage(Component.translatable("voxy.config.title"), ImmutableList.copyOf(groups));
+        return shown;
+    }
+
+    private static OptionPage shown;
+
+    //The preset and the settings it covers change each other, have the screen read them all again. Queued: only once
+    // everything pressed Apply for is stored, or unsaved changes would be lost.
+    private static void refresh() {
+        Minecraft.getInstance().tell(() -> {
+            if (shown != null) shown.getOptions().forEach(Option::reset);
+        });
     }
 
     private static void reloadActiveRenderer() {

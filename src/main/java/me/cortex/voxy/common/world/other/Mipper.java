@@ -14,6 +14,11 @@ public class Mipper {
 
 
     //TODO: instead of opacity only, add a level to see if the visual bounding box allows for seeing through top down etc
+    //Air and blocks left out of the LoD (see HiddenBlocks) never win a cell
+    private static boolean shown(Mapper mapper, long id) {
+        return !Mapper.isAir(id) && !mapper.isHidden(id);
+    }
+
     public static long mip(long I000, long I100, long I001, long I101,
                            long I010, long I110, long I011, long I111,
                           Mapper mapper) {
@@ -32,28 +37,28 @@ public class Mipper {
         //TODO: i think it needs to compute the _max_ light level, since e.g. if a point is bright irl
         // you can see it from really really damn far away.
         // it could be a heavily weighted average with a huge preference to the top most lighting value
-        if (!Mapper.isAir(I111)) {
+        if (shown(mapper, I111)) {
             max = (mapper.getBlockStateOpacity(I111)<<4)|0b111;
         }
-        if (!Mapper.isAir(I110)) {
+        if (shown(mapper, I110)) {
             max = Math.max((mapper.getBlockStateOpacity(I110)<<4)|0b110, max);
         }
-        if (!Mapper.isAir(I011)) {
+        if (shown(mapper, I011)) {
             max = Math.max((mapper.getBlockStateOpacity(I011)<<4)|0b011, max);
         }
-        if (!Mapper.isAir(I010)) {
+        if (shown(mapper, I010)) {
             max = Math.max((mapper.getBlockStateOpacity(I010)<<4)|0b010, max);
         }
-        if (!Mapper.isAir(I101)) {
+        if (shown(mapper, I101)) {
             max = Math.max((mapper.getBlockStateOpacity(I101)<<4)|0b101, max);
         }
-        if (!Mapper.isAir(I100)) {
+        if (shown(mapper, I100)) {
             max = Math.max((mapper.getBlockStateOpacity(I100)<<4)|0b100, max);
         }
-        if (!Mapper.isAir(I001)) {
+        if (shown(mapper, I001)) {
             max = Math.max((mapper.getBlockStateOpacity(I001)<<4)|0b001, max);
         }
-        if (!Mapper.isAir(I000)) {
+        if (shown(mapper, I000)) {
             max = Math.max((mapper.getBlockStateOpacity(I000)<<4), max);
         }
 
@@ -77,7 +82,8 @@ public class Mipper {
             blockLight = (blockLight / 8) & 0xF0;
             skyLight = (int) Math.ceil((double) skyLight / 8);
 
-            return withLight(I111, blockLight | skyLight);
+            //A hidden block in the top corner would otherwise carry over into this cell
+            return withLight(mapper.isHidden(I111) ? Mapper.AIR : I111, blockLight | skyLight);
         }
     }
 }

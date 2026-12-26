@@ -1,5 +1,7 @@
 package me.cortex.voxy.client.core.model.bakery;
 
+import me.cortex.voxy.common.world.other.HiddenBlocks;
+
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -154,7 +156,7 @@ public class SoftwareModelTextureBakery {
     }
 
     private void bakeBlockModel(BlockState state, RenderType layer) {
-        if (state.getRenderShape() == RenderShape.INVISIBLE) {
+        if (state.getRenderShape() == RenderShape.INVISIBLE || HiddenBlocks.isHidden(state)) {
             return;// Dont bake if invisible
         }
         var model = Minecraft.getInstance()
@@ -266,7 +268,7 @@ public class SoftwareModelTextureBakery {
     }
 
     private void bakeBlockModelWithData(BlockState state, RenderType layer, ModelData modelData) {
-        if (state.getRenderShape() == RenderShape.INVISIBLE) {
+        if (state.getRenderShape() == RenderShape.INVISIBLE || HiddenBlocks.isHidden(state)) {
             return;// Dont bake if invisible
         }
         var model = Minecraft.getInstance()

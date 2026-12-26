@@ -33,6 +33,7 @@ If you don't have Java 21 installed yet, get it for example from [Eclipse Temuri
 - **Clean shading on flat ground:** the basic ambient occlusion setting draws no dark lines on distant ground when zoomed in.
 - **Surface only LoDs** (on by default): caves and other dark spaces below the cave culling height (default Y=60) are left out of the LoD, like Distant Horizons' cave culling. Where a cave opens up, it shows as a wall of rock. Only in dimensions with a sky, not in the Nether or End. Turn it off or move the height in Voxy's settings.
 - **Hide far plants** (on by default): grass, flowers, crops and other plants are left out of the coarser LoDs (from 4 blocks per voxel), which saves a lot of geometry in forests and plains.
+- **Performance preset** in Voxy's settings: sets render distance, subdivision size and ambient occlusion together. Changing one of them switches to Custom.
 - **No missing faces in dense sections:** LoD sections with more than 16380 faces in one direction lost the rest. All of them are drawn now.
 - **Distant Horizons import** supports DH's newer `DataFormatVersion 2` databases (`/voxy import distant_horizons`).
 
